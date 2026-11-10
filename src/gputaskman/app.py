@@ -1076,8 +1076,12 @@ class GpuTaskManager(App):
                 if sv.sleeping:
                     st.append("  sleeping", style="bold yellow")
                 if sv.slots_total is not None:
+                if sv.slots_total is not None:
                     busy = "n/a" if sv.slots_busy is None else str(sv.slots_busy)
-                    st.append(f"  slots busy {busy}/{sv.slots_total}")
+                    if not sv.slots_busy and not sv.gen_tok_s:
+                        st.append(f"  slots idle {busy}/{sv.slots_total}")
+                    else:
+                        st.append(f"  slots busy {busy}/{sv.slots_total}")
                 if sv.gen_tok_s and sv.kind != "vllm":  # vLLM rates are derived; shown on their own line
                     st.append(f"  gen {sv.gen_tok_s:.1f} tok/s", style="bold green")
                 if sv.prompt_tok_s and sv.kind != "vllm":
