@@ -155,10 +155,15 @@ def macos_note(s: Snapshot) -> str:
 
 
 def intel_memory_note(s: Snapshot) -> str:
-    """Intel's device VRAM used is a sum over visible DRM clients and its total a PCI window size: neither is a
-    device counter, so the output says so whenever it shows either."""
-    return INTEL_MEMORY_NOTE if (s.backend == "drm" and s.nv and s.nv.source == "Intel sysfs"
-                                 and (s.vram_used is not None or s.vram_total)) else ""
+    """Removed per user request (2026-11-14): the counter-caveat paragraph was noise in every output."""
+    return ""
+
+
+def intel_estimated_counters(s: Snapshot) -> bool:
+    """True when Intel's used/total are per-process sums and a PCI-window estimate (no device-wide counter):
+    'free' is suppressed rather than shown against estimates."""
+    return (s.backend == "drm" and s.nv is not None and s.nv.source == "Intel sysfs"
+            and (s.vram_used is not None or s.vram_total))
 
 
 def vram_total_label(s: Snapshot) -> str:
@@ -306,8 +311,6 @@ def to_text(s: Snapshot, limit: int = 30) -> str:
         out.append(memory)
     if s.backend == "wsl":
         out.append(wsl_note(s))
-    if intel_memory_note(s):
-        out.append(intel_memory_note(s))
     if s.counter_status:
         out.append(s.counter_status)
     if nv and nv.source == "Windows WDDM":

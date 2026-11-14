@@ -27,7 +27,7 @@ from .nvml import NvDevice, format_metric
 from .recovery import LiveCollectors
 from .vllm_endpoints import EndpointSampler
 from .report import (DRM_RESIDENT_NOTE, MAPPED_NOTE, platform_device_line, unified_platform, WDDM_DEVICE_NOTE, WSL_EMPTY, drm_note, has_engine_counters, has_shared_counters, has_wddm_counters,
-                     inferred_note, intel_memory_note, macos_memory_label, macos_note, vram_label, vram_total_label,
+                     inferred_note, intel_estimated_counters, intel_memory_note, macos_memory_label, macos_note, vram_label, vram_total_label,
                      wddm_fallback_note, wsl_note)
 
 # Width of the " used / total" label on the VRAM line; " 999.99 GB / 999.99 GB" is 22, so labels up to 1 TB line up.
@@ -57,7 +57,7 @@ def vram_tail(s: Snapshot) -> tuple[float | None, float | None]:
     """free and shared(RAM) for the end of the VRAM line; None for one that isn't shown."""
     nv = s.nv
     free = None
-    if s.vram_used is not None and s.vram_total and s.shared_is_spill and not intel_memory_note(s):
+    if s.vram_used is not None and s.vram_total and s.shared_is_spill and not intel_estimated_counters(s):
         nvml_memory = (s.backend == "nvml" or
                        (s.backend == "wsl" and ((s.adapter and s.adapter.vendor_id == VENDOR_NVIDIA) or
                                                 (nv and nv.source == "NVML"))))
@@ -698,8 +698,6 @@ class GpuTaskManager(App):
             legend.append("\n     " + wsl_note(s), style="grey62")
         if s.backend == "metal":
             legend.append("\n     " + macos_note(s), style="grey62")
-        if intel_memory_note(s):
-            legend.append("\n     " + intel_memory_note(s), style="grey62")
         if s.counter_status:
             legend.append("\n     " + s.counter_status, style="grey62")
         if s.process_status:
@@ -1076,9 +1074,8 @@ class GpuTaskManager(App):
                 if sv.sleeping:
                     st.append("  sleeping", style="bold yellow")
                 if sv.slots_total is not None:
-                if sv.slots_total is not None:
                     busy = "n/a" if sv.slots_busy is None else str(sv.slots_busy)
-                    if not sv.slots_busy and not sv.gen_tok_s:
+                    if sv.slots_busy is not None and not sv.slots_busy and not sv.gen_tok_s:
                         st.append(f"  slots idle {busy}/{sv.slots_total}")
                     else:
                         st.append(f"  slots busy {busy}/{sv.slots_total}")
